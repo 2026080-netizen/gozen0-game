@@ -1,26 +1,94 @@
 <!DOCTYPE html>
 <!-- saved from url=(0204)file:///C:/Users/2026080/OneDrive%20-%20%E6%B7%91%E5%BE%B3%E4%B8%8E%E9%87%8E%E4%B8%AD%E5%AD%A6%E3%83%BB%E9%AB%98%E7%AD%89%E5%AD%A6%E6%A0%A1/%E3%83%89%E3%82%AD%E3%83%A5%E3%83%A1%E3%83%B3%E3%83%88/game.html -->
-<html lang="ja"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 
 <title>午前0時の忘れもの</title>
 <style>
+* { box-sizing:border-box; }
 body {
   background:#090916;
   color:white;
   text-align:center;
   font-family:sans-serif;
+  margin:0;
+  padding:12px 8px 24px;
+  overflow-x:hidden;
+  -webkit-tap-highlight-color:transparent;
 }
+h2 { margin:8px 0 10px; font-size:clamp(18px,5vw,26px); }
+#instructions { margin:0 auto 10px; max-width:800px; font-size:clamp(11px,2.8vw,14px); line-height:1.5; }
 canvas {
+  display:block;
   width:min(95vw,800px);
+  height:auto;
+  margin:0 auto;
   border:3px solid #72518e;
   image-rendering:pixelated;
+  touch-action:none;
+}
+#touchControls {
+  display:none;
+  width:min(95vw,520px);
+  margin:14px auto 8px;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  user-select:none;
+  -webkit-user-select:none;
+}
+#dpad {
+  display:grid;
+  grid-template-columns:repeat(3, minmax(46px,58px));
+  grid-template-rows:repeat(2, minmax(46px,58px));
+  gap:5px;
+}
+.touchButton {
+  border:2px solid #9872b2;
+  border-radius:14px;
+  background:linear-gradient(145deg,#342744,#1b1930);
+  color:#fff0fb;
+  font-size:22px;
+  font-weight:bold;
+  min-width:46px;
+  min-height:46px;
+  box-shadow:0 3px 0 #100d1b;
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+}
+.touchButton:active, .touchButton.pressed {
+  background:#795b91;
+  transform:translateY(2px);
+  box-shadow:0 1px 0 #100d1b;
+}
+#dpad .empty { visibility:hidden; }
+#actionButtons { display:flex; flex-direction:column; gap:10px; }
+#actionButtons .touchButton { min-width:86px; padding:0 12px; font-size:15px; }
+#roomName { margin:8px 0; }
+@media (pointer:coarse), (max-width:700px) {
+  #touchControls { display:flex; }
+  #instructions { max-width:520px; }
 }
 </style>
 </head>
 <body>
 <h2>✦ 午前0時の忘れもの ✦</h2>
-<p>矢印キー：移動 ／ E・Enter・Space：調べる・拾う・メッセージを閉じる ／ I：持ち物 ／ Esc：閉じる</p>
+<p id="instructions">矢印キー：移動 ／ E：調べる・拾う ／ I：持ち物<br>スマホは画面下のボタンで操作できるよ！</p>
 <canvas id="game" width="640" height="400"></canvas>
+<div id="touchControls" aria-label="タッチ操作">
+  <div id="dpad">
+    <button class="touchButton empty" tabindex="-1" aria-hidden="true"></button>
+    <button class="touchButton" data-key="ArrowUp" aria-label="上へ">▲</button>
+    <button class="touchButton empty" tabindex="-1" aria-hidden="true"></button>
+    <button class="touchButton" data-key="ArrowLeft" aria-label="左へ">◀</button>
+    <button class="touchButton" data-key="ArrowDown" aria-label="下へ">▼</button>
+    <button class="touchButton" data-key="ArrowRight" aria-label="右へ">▶</button>
+  </div>
+  <div id="actionButtons">
+    <button class="touchButton" id="interactButton">調べる</button>
+    <button class="touchButton" id="inventoryButton">もちもの</button>
+  </div>
+</div>
 <p id="roomName">1年A組</p>
 
 <script>
@@ -409,6 +477,46 @@ document.addEventListener("keyup",e=>{
   keys[key]=false;
 });
 
+// スマホ・タブレット用タッチ操作
+function releaseTouchKeys() {
+  document.querySelectorAll("[data-key]").forEach(button=>{
+    keys[button.dataset.key]=false;
+    button.classList.remove("pressed");
+  });
+}
+document.querySelectorAll("[data-key]").forEach(button=>{
+  const key=button.dataset.key;
+  button.addEventListener("pointerdown",e=>{
+    e.preventDefault();
+    keys[key]=true;
+    button.classList.add("pressed");
+    try { button.setPointerCapture(e.pointerId); } catch(_) {}
+  });
+  const release=e=>{
+    e.preventDefault();
+    keys[key]=false;
+    button.classList.remove("pressed");
+  };
+  button.addEventListener("pointerup",release);
+  button.addEventListener("pointercancel",release);
+  button.addEventListener("lostpointercapture",()=>{
+    keys[key]=false;
+    button.classList.remove("pressed");
+  });
+});
+document.getElementById("interactButton").addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  interact();
+});
+document.getElementById("inventoryButton").addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  if(!gameClear) inventoryOpen=!inventoryOpen;
+});
+window.addEventListener("blur",releaseTouchKeys);
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden) releaseTouchKeys();
+});
+
 // 主人公
 function drawGirl() {
   let moving=keys.ArrowLeft||keys.ArrowRight||
@@ -597,8 +705,7 @@ function drawHallway() {
   rect(145,150,20,1,"#f5e4d8");
 
   // 屋上への扉・階段
-  rect(276,132,32,48,"#171324");
-  rect(279,135,26,42,"#795b78");
+  rect(276,132,32,48,"#171324");  rect(279,135,26,42,"#795b78");
   rect(282,138,20,36,"#51415e");
   rect(296,153,2,3,"#ffb4d8");
   ctx.fillStyle="#e5d8f5";
@@ -998,3 +1105,121 @@ function drawUI() {
       ctx.fillText("Eキー：夜明けの雫を時計に使う",65,185);
     }
   } else if(room==="roof" && Math.hypot(x-25,y-145)<30) {
+    ctx.fillText("Eキーで廊下へ",110,185);
+  } else if(room==="hallway" && Math.hypot(x-290,y-145)<32) {
+    ctx.fillText("Eキーで屋上へ",115,185);
+  } else if(nearbyEnemy) {
+    ctx.fillText("Eキーで、相手の様子を見る",82,185);
+  } else if(obj) {
+    ctx.fillText("Eキーで"+obj.label+"を調べる",90,185);
+  } else if(room==="hallway") {
+    ctx.fillText("ドアの前でEキー：部屋に入る",85,185);
+  } else if(room.startsWith("class") &&
+    Math.hypot(x-(locker.x+11),y-(locker.y+19))<38) {
+    ctx.fillText("Eキーでロッカーに隠れる",85,185);
+  } else if(x>265 && y>65 && y<140) {
+    ctx.fillText("Eキーで廊下へ",110,185);
+  }
+}
+
+function update() {
+  // 捕まった演出中は操作も敵の動きも一時停止
+  if(captureTimer>0) {
+    captureTimer--;
+    return;
+  }
+
+  if(!hiding && !inventoryOpen && !message) {
+    let speed=2,dx=0,dy=0;
+
+    if(keys.ArrowLeft||keys.a) dx-=speed;
+    if(keys.ArrowRight||keys.d) dx+=speed;
+    if(keys.ArrowUp||keys.w) dy-=speed;
+    if(keys.ArrowDown||keys.s) dy+=speed;
+
+    if(!collides(x+dx,y)) x+=dx;
+    if(!collides(x,y+dy)) y+=dy;
+
+    x=Math.max(10,Math.min(310,x));
+    y=Math.max(20,Math.min(185,y));
+  }
+
+  updateEnemies();
+}
+
+function draw() {
+  if(gameClear) {
+    drawEnding();
+    return;
+  }
+
+  if(room.startsWith("class")) drawClassroom();
+  else if(room==="hallway") drawHallway();
+  else if(room==="library") drawLibrary();
+  else if(room==="science") drawScience();
+  else if(room==="roof") drawRoof();
+
+  drawObjects();
+
+  // 敵を描画
+  for(let enemy of enemies) {
+    if(enemy.active && enemy.room===room) drawEnemy(enemy);
+  }
+
+  let current=rooms.find(r=>r.id===room);
+  roomName.textContent=room==="hallway"?"廊下":room==="roof"?"屋上":current.name;
+
+  if(!hiding) drawGirl();
+
+  if(hiding) {
+    rect(0,0,320,200,"rgba(5,3,15,0.7)");
+    ctx.fillStyle="#ffb4d8";
+    ctx.font="12px sans-serif";
+    ctx.textAlign="center";
+    ctx.fillText("ロッカーの中…",160,100);
+  }
+
+  drawUI();
+
+  // 捕まったときのブラックアウト：暗転→文章を約2.5秒表示→復帰
+  if(captureTimer>0) {
+    let alpha;
+    if(captureTimer>186) {
+      alpha=(210-captureTimer)/24;
+    } else if(captureTimer>36) {
+      alpha=1;
+    } else {
+      alpha=captureTimer/36;
+    }
+    alpha=Math.max(0,Math.min(1,alpha));
+    ctx.fillStyle="rgba(0,0,0,"+alpha+")";
+    ctx.fillRect(0,0,320,200);
+
+    if(captureTimer<=186 && captureTimer>=36) {
+      ctx.fillStyle="#f3e8ff";
+      ctx.font="11px sans-serif";
+      ctx.textAlign="center";
+      ctx.fillText("……何かに捕まった。",160,88);
+      ctx.font="10px sans-serif";
+      ctx.fillText("気がつくと、部屋の入口に戻っていた。",160,108);
+      ctx.fillStyle="#cdb9df";
+      ctx.font="8px sans-serif";
+      ctx.fillText("少し落ち着いてから、また進もう。",160,128);
+      ctx.textAlign="left";
+    }
+  }
+}
+
+function loop() {
+  frame++;
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+
+
+</body></html>
